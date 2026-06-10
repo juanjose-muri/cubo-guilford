@@ -1,0 +1,533 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>El cubo de Guilford · 120 aptitudes</title>
+  <meta name="description" content="Simulación interactiva del modelo de la Estructura del Intelecto de J. P. Guilford (1967): 5 operaciones × 4 contenidos × 6 productos." />
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🧊</text></svg>" />
+  <script crossorigin src="https://cdnjs.cloudflare.com/ajax/libs/react/18.3.1/umd/react.production.min.js"></script>
+  <script crossorigin src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.3.1/umd/react-dom.production.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/babel-standalone/7.26.4/babel.min.js"></script>
+  <style>
+    html, body { margin: 0; padding: 0; background: #101713; }
+  </style>
+</head>
+<body>
+  <div id="root"></div>
+  <script type="text/babel" data-presets="react">
+    const { useState, useRef, useEffect, useMemo, useCallback } = React;
+
+/* ============================================================
+   EL CUBO DE GUILFORD — Estructura del Intelecto (SOI, 1967)
+   5 operaciones × 4 contenidos × 6 productos = 120 aptitudes
+   ============================================================ */
+
+const OP_COLOR = "#E9B44C"; // ámbar tiza — Operaciones
+const CT_COLOR = "#62C6BD"; // menta tiza — Contenidos
+const PR_COLOR = "#B492E8"; // lila tiza  — Productos
+const CHALK = "#EFEAD9";
+
+const OPS = [
+  { code: "C", name: "Cognición", desc: "Captar información: reconocerla, comprenderla, darle sentido." },
+  { code: "M", name: "Memoria", desc: "Registrar información y recuperarla cuando hace falta." },
+  { code: "D", name: "Producción divergente", desc: "Generar muchas alternativas distintas a partir de la misma información. El corazón del pensamiento creativo." },
+  { code: "N", name: "Producción convergente", desc: "Derivar la única respuesta correcta o convencionalmente mejor." },
+  { code: "E", name: "Evaluación", desc: "Juzgar si la información es válida, adecuada o útil según un criterio." },
+];
+
+const CONTENTS = [
+  { code: "F", name: "Figurativo", desc: "Información concreta y perceptual: formas, imágenes, sonidos, texturas." },
+  { code: "S", name: "Simbólico", desc: "Signos sin significado propio: letras, números, códigos, notas." },
+  { code: "M", name: "Semántico", desc: "Significados: palabras, ideas, conceptos." },
+  { code: "B", name: "Conductual", desc: "Información sobre personas: gestos, emociones, intenciones." },
+];
+
+const PRODUCTS = [
+  { code: "U", name: "Unidades", desc: "Elementos sueltos de información." },
+  { code: "C", name: "Clases", desc: "Agrupaciones por una propiedad común." },
+  { code: "R", name: "Relaciones", desc: "Vínculos y conexiones entre elementos." },
+  { code: "S", name: "Sistemas", desc: "Estructuras organizadas de muchas partes." },
+  { code: "T", name: "Transformaciones", desc: "Cambios, giros y reinterpretaciones." },
+  { code: "I", name: "Implicaciones", desc: "Consecuencias, predicciones, extrapolaciones." },
+];
+
+/* Aptitudes con nombre propio en la investigación de Guilford */
+const NOTABLES = {
+  CMU: { name: "Comprensión verbal", desc: "Entender el significado de palabras e ideas. Es la aptitud detrás de los clásicos tests de vocabulario.", clase: "Pide al grupo definir con sus propias palabras tres términos clave del proyecto en curso, sin diccionario." },
+  CFS: { name: "Orientación espacial", desc: "Comprender cómo se organizan las formas y los objetos en el espacio.", clase: "Entrega un plano simple del aula o del barrio y pide ubicar tres objetos descritos solo con coordenadas verbales." },
+  CFT: { name: "Visualización", desc: "Imaginar cómo se verá algo después de un cambio: plegarlo, rotarlo, recortarlo.", clase: "Describe una hoja doblada dos veces con un corte; el grupo dibuja cómo quedará al desplegarla, sin tocar papel." },
+  CMI: { name: "Sensibilidad a los problemas", desc: "Detectar fallos, vacíos y necesidades antes que nadie. Para Guilford, la puerta de entrada del proceso creativo.", clase: "Cinco minutos: listar todo lo que «no funciona» o podría mejorar en un objeto cotidiano (una silla, un paraguas)." },
+  CBU: { name: "Lectura social", desc: "Reconocer estados de ánimo e intenciones en gestos y expresiones.", clase: "Proyecta fotografías de rostros sin contexto; cada equipo escribe qué siente la persona y qué pasó un minuto antes." },
+  MSU: { name: "Memoria de símbolos", desc: "Retener series de números o letras, como cuando memorizamos un teléfono o un código.", clase: "Torneo relámpago: mostrar un código de 8 caracteres durante 5 segundos y pedir reconstruirlo un minuto después." },
+  DMU: { name: "Fluidez ideativa", desc: "Producir muchas ideas en poco tiempo. Es la base del brainstorming y una de las medidas clásicas de creatividad.", clase: "Tres minutos: tantas ideas como sea posible para reutilizar botellas plásticas. Cuenta la cantidad, no la calidad." },
+  DSU: { name: "Fluidez de palabras", desc: "Generar palabras que cumplan una condición formal: que empiecen por M, que rimen, que tengan cinco letras.", clase: "Cadenas de rimas por equipos: gana quien sostiene la cadena más larga sin repetir palabra." },
+  DFU: { name: "Fluidez figurativa", desc: "Producir muchos bocetos distintos a partir de una misma forma básica.", clase: "Entrega una hoja con 20 círculos idénticos: convertir cada uno en un dibujo diferente en cinco minutos." },
+  DMC: { name: "Flexibilidad espontánea", desc: "Saltar entre categorías de ideas sin que nadie lo pida. El famoso test de usos inusuales la mide.", clase: "Usos posibles de un ladrillo: puntúa doble cada vez que alguien cambia de categoría (construcción → arte → deporte…)." },
+  DFT: { name: "Flexibilidad adaptativa", desc: "Reestructurar una figura o un problema cuando la vía obvia no funciona.", clase: "Acertijos de palillos: mover dos fósforos para corregir una ecuación o transformar una figura." },
+  DMT: { name: "Originalidad", desc: "Producir respuestas remotas, infrecuentes e ingeniosas; las que nadie más da.", clase: "Inventar títulos para una historia breve: solo puntúan los títulos que ningún otro equipo haya escrito." },
+  DMI: { name: "Elaboración", desc: "Completar un esquema con detalles hasta volverlo un plan ejecutable.", clase: "Tomar la idea ganadora del brainstorming anterior y detallarla: pasos, recursos, riesgos y primer experimento." },
+  NSS: { name: "Operaciones encadenadas", desc: "Llegar al único resultado correcto siguiendo reglas en orden, como en la aritmética o un algoritmo.", clase: "Descifrar un mensaje corto con una clave de sustitución dada. Solo hay una respuesta válida." },
+  NMT: { name: "Redefinición", desc: "Dar a un objeto conocido una función nueva para resolver un problema concreto.", clase: "«Necesitas trazar un círculo perfecto y no hay compás»: ¿cuál de los objetos sobre la mesa lo resuelve y cómo?" },
+  EMI: { name: "Juicio", desc: "Valorar si un plan o una conclusión es adecuada, y poder decir por qué.", clase: "Presenta dos propuestas para el mismo problema; cada equipo elige una y defiende el criterio de su decisión." },
+  EFU: { name: "Rapidez perceptiva", desc: "Comparar figuras y detectar al instante si son idénticas o difieren en algún detalle.", clase: "Encuentra las diferencias, cronometrado: pares de imágenes casi idénticas, 30 segundos por par." },
+};
+
+/* Generadores para las aptitudes sin nombre propio */
+const OP_CLAUSE = ["Captar y comprender", "Registrar y recuperar", "Generar muchas alternativas de", "Derivar la única respuesta correcta sobre", "Juzgar la calidad y adecuación de"];
+const PROD_NOUN = ["unidades (elementos sueltos de información)", "clases (agrupaciones con un criterio común)", "relaciones (vínculos entre elementos)", "sistemas (estructuras organizadas)", "transformaciones (cambios y reinterpretaciones)", "implicaciones (consecuencias y extrapolaciones)"];
+const CT_CLAUSE = ["trabajando con material figurativo: formas, imágenes, sonidos", "trabajando con material simbólico: letras, números, códigos", "trabajando con material semántico: palabras, ideas, significados", "trabajando con material conductual: gestos, emociones, situaciones sociales"];
+
+const OP_IMP = ["identificar y explicar", "memorizar y luego reconstruir", "generar tantas versiones como pueda de", "encontrar la única solución válida para", "evaluar y ordenar de mejor a peor"];
+const PROD_PHRASE = ["los elementos individuales", "distintas maneras de agruparlos", "las conexiones o analogías posibles", "una estructura completa que los organice", "variaciones y reinterpretaciones", "las consecuencias o predicciones posibles"];
+const CT_MAT = ["un conjunto de imágenes o formas", "una serie de letras, números o códigos", "un texto breve o una lista de conceptos", "una escena social (foto, video mudo o juego de roles)"];
+
+const CT_ADJ_F = ["figurativas", "simbólicas", "semánticas", "conductuales"];
+const CT_ADJ_M = ["figurativos", "simbólicos", "semánticos", "conductuales"];
+
+const FRANJA = [
+  { label: "Fluidez", sel: { o: 2, c: 2, p: 0 } },
+  { label: "Flexibilidad", sel: { o: 2, c: 2, p: 1 } },
+  { label: "Originalidad", sel: { o: 2, c: 2, p: 4 } },
+  { label: "Elaboración", sel: { o: 2, c: 2, p: 5 } },
+  { label: "Sensibilidad a problemas", sel: { o: 0, c: 2, p: 5 } },
+];
+
+function hexA(hex, a) {
+  const n = parseInt(hex.slice(1), 16);
+  return `rgba(${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255}, ${a})`;
+}
+
+const SIZE = 30;
+const HALF = SIZE / 2;
+const FACE_T = [
+  `rotateY(0deg) translateZ(${HALF}px)`,
+  `rotateY(180deg) translateZ(${HALF}px)`,
+  `rotateY(90deg) translateZ(${HALF}px)`,
+  `rotateY(-90deg) translateZ(${HALF}px)`,
+  `rotateX(90deg) translateZ(${HALF}px)`,
+  `rotateX(-90deg) translateZ(${HALF}px)`,
+];
+
+function CuboGuilford() {
+  const [sel, setSel] = useState({ o: 2, c: 2, p: 0 }); // D·M·U — fluidez ideativa
+  const [exploded, setExploded] = useState(false);
+
+  const rot = useRef({ x: -24, y: -38 });
+  const drag = useRef({ on: false, lx: 0, ly: 0, moved: 0 });
+  const idle = useRef(true);
+  const rotRef = useRef(null);
+
+  const applyRot = useCallback(() => {
+    if (rotRef.current) {
+      rotRef.current.style.transform = `rotateX(${rot.current.x}deg) rotateY(${rot.current.y}deg)`;
+    }
+  }, []);
+
+  useEffect(() => {
+    applyRot();
+    const reduce = typeof window !== "undefined" && window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    let raf;
+    const tick = () => {
+      if (idle.current && !reduce && !drag.current.on) {
+        rot.current.y += 0.06;
+        applyRot();
+      }
+      raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+
+    const onMove = (e) => {
+      if (!drag.current.on) return;
+      const dx = e.clientX - drag.current.lx;
+      const dy = e.clientY - drag.current.ly;
+      drag.current.lx = e.clientX;
+      drag.current.ly = e.clientY;
+      drag.current.moved += Math.abs(dx) + Math.abs(dy);
+      rot.current.y += dx * 0.45;
+      rot.current.x = Math.max(-85, Math.min(85, rot.current.x - dy * 0.45));
+      applyRot();
+    };
+    const onUp = () => { drag.current.on = false; };
+    window.addEventListener("pointermove", onMove);
+    window.addEventListener("pointerup", onUp);
+    return () => {
+      cancelAnimationFrame(raf);
+      window.removeEventListener("pointermove", onMove);
+      window.removeEventListener("pointerup", onUp);
+    };
+  }, [applyRot]);
+
+  const onViewportDown = (e) => {
+    idle.current = false;
+    drag.current = { on: true, lx: e.clientX, ly: e.clientY, moved: 0 };
+  };
+
+  const resetView = () => {
+    idle.current = false;
+    rot.current = { x: -24, y: -38 };
+    applyRot();
+  };
+
+  const sorprender = () => {
+    idle.current = false;
+    setSel({
+      o: Math.floor(Math.random() * 5),
+      c: Math.floor(Math.random() * 4),
+      p: Math.floor(Math.random() * 6),
+    });
+  };
+
+  /* ---------- datos de la aptitud seleccionada ---------- */
+  const code = OPS[sel.o].code + CONTENTS[sel.c].code + PRODUCTS[sel.p].code;
+  const notable = NOTABLES[code];
+  const adj = sel.p === 3 ? CT_ADJ_M[sel.c] : CT_ADJ_F[sel.c];
+  const nombre = notable ? notable.name : `${PRODUCTS[sel.p].name} ${adj}`;
+  const descripcion = notable
+    ? notable.desc
+    : `${OP_CLAUSE[sel.o]} ${PROD_NOUN[sel.p]}, ${CT_CLAUSE[sel.c]}.`;
+  const reto = notable
+    ? notable.clase
+    : `Pide al grupo ${OP_IMP[sel.o]} ${PROD_PHRASE[sel.p]} a partir de ${CT_MAT[sel.c]}. Cinco minutos, en equipos pequeños.`;
+  const numero = sel.o * 24 + sel.c * 6 + sel.p + 1;
+
+  /* ---------- cubitos ---------- */
+  const cubies = useMemo(() => {
+    const gap = exploded ? 26 : 6;
+    const step = SIZE + gap;
+    const els = [];
+    for (let o = 0; o < 5; o++) {
+      for (let c = 0; c < 4; c++) {
+        for (let p = 0; p < 6; p++) {
+          const mo = o === sel.o, mc = c === sel.c, mp = p === sel.p;
+          const m = (mo ? 1 : 0) + (mc ? 1 : 0) + (mp ? 1 : 0);
+          let bg, bd, cls = "cubie";
+          if (m === 3) {
+            bg = "rgba(243, 239, 226, 0.96)";
+            bd = "rgba(243, 239, 226, 1)";
+            cls = "cubie cubie-sel";
+          } else if (m === 2) {
+            bg = "rgba(239, 234, 217, 0.30)";
+            bd = "rgba(239, 234, 217, 0.85)";
+          } else if (m === 1) {
+            const col = mo ? OP_COLOR : mc ? CT_COLOR : PR_COLOR;
+            bg = hexA(col, 0.16);
+            bd = hexA(col, 0.5);
+          } else {
+            bg = "rgba(239, 234, 217, 0.02)";
+            bd = "rgba(239, 234, 217, 0.10)";
+          }
+          const X = (p - 2.5) * step;
+          const Y = (o - 2) * step;
+          const Z = (1.5 - c) * step;
+          els.push(
+            <div
+              key={`${o}-${c}-${p}`}
+              className={cls}
+              style={{ transform: `translate3d(${X}px, ${Y}px, ${Z}px)` }}
+              onClick={() => {
+                if (drag.current.moved > 6) return;
+                idle.current = false;
+                setSel({ o, c, p });
+              }}
+            >
+              {FACE_T.map((t, i) => (
+                <div key={i} className="face" style={{ transform: t, background: bg, borderColor: bd }} />
+              ))}
+            </div>
+          );
+        }
+      }
+    }
+    return els;
+  }, [sel, exploded]);
+
+  /* ---------- UI ---------- */
+  const chipRow = (titulo, pregunta, items, dimKey, color) => (
+    <div className="dim-block">
+      <div className="dim-head">
+        <span className="dim-dot" style={{ background: color }} />
+        <span className="dim-title">{titulo}</span>
+        <span className="dim-q">{pregunta}</span>
+      </div>
+      <div className="chips">
+        {items.map((it, i) => {
+          const active = sel[dimKey] === i;
+          return (
+            <button
+              key={it.name}
+              className={active ? "chip chip-on" : "chip"}
+              style={active ? { background: color, borderColor: color } : { borderColor: hexA(color, 0.35) }}
+              onClick={() => { idle.current = false; setSel({ ...sel, [dimKey]: i }); }}
+              title={it.desc}
+            >
+              <span className="chip-code">{it.code}</span>
+              {it.name}
+            </button>
+          );
+        })}
+      </div>
+    </div>
+  );
+
+  return (
+    <div className="board">
+      <style>{`
+        .board {
+          min-height: 100vh;
+          background:
+            radial-gradient(ellipse 80% 60% at 30% 20%, rgba(239,234,217,0.045), transparent 60%),
+            radial-gradient(ellipse 70% 50% at 80% 90%, rgba(98,198,189,0.05), transparent 60%),
+            #101713;
+          color: ${CHALK};
+          font-family: -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+          padding: 28px 20px 48px;
+        }
+        .wrap { max-width: 1180px; margin: 0 auto; }
+        .eyebrow {
+          font-family: "Courier New", monospace;
+          font-size: 11px; letter-spacing: 0.32em; text-transform: uppercase;
+          color: rgba(239,234,217,0.55); margin-bottom: 10px;
+        }
+        h1 {
+          font-family: Georgia, "Times New Roman", serif;
+          font-size: clamp(28px, 4.2vw, 44px);
+          font-weight: 400; line-height: 1.08; margin: 0 0 12px;
+        }
+        h1 em { font-style: italic; color: ${OP_COLOR}; }
+        .sub {
+          max-width: 720px; font-size: 15px; line-height: 1.55;
+          color: rgba(239,234,217,0.72); margin-bottom: 26px;
+        }
+        .sub b { color: ${CHALK}; font-weight: 600; }
+        .grid { display: grid; grid-template-columns: minmax(0,1fr) 400px; gap: 26px; align-items: start; }
+        @media (max-width: 980px) { .grid { grid-template-columns: 1fr; } }
+
+        /* --- escena 3D --- */
+        .stage-card {
+          border: 1px dashed rgba(239,234,217,0.22);
+          border-radius: 14px;
+          background: rgba(239,234,217,0.018);
+          padding: 14px;
+        }
+        .viewport {
+          height: min(58vh, 520px); min-height: 360px;
+          perspective: 1300px;
+          display: flex; align-items: center; justify-content: center;
+          cursor: grab; touch-action: none; user-select: none;
+          overflow: hidden; border-radius: 10px;
+        }
+        .viewport:active { cursor: grabbing; }
+        .rotator { transform-style: preserve-3d; will-change: transform; }
+        .cubie {
+          position: absolute; width: ${SIZE}px; height: ${SIZE}px;
+          left: ${-HALF}px; top: ${-HALF}px;
+          transform-style: preserve-3d;
+          transition: transform 0.55s cubic-bezier(0.25, 0.9, 0.3, 1);
+          cursor: pointer;
+        }
+        .face {
+          position: absolute; inset: 0;
+          border: 1px solid; backface-visibility: hidden;
+        }
+        .cubie-sel .face {
+          box-shadow: 0 0 16px rgba(243,239,226,0.75);
+          animation: pulso 2.4s ease-in-out infinite;
+        }
+        @keyframes pulso {
+          0%, 100% { box-shadow: 0 0 10px rgba(243,239,226,0.55); }
+          50% { box-shadow: 0 0 22px rgba(243,239,226,0.95); }
+        }
+        @media (prefers-reduced-motion: reduce) {
+          .cubie { transition: none; }
+          .cubie-sel .face { animation: none; }
+        }
+        .stage-foot {
+          display: flex; flex-wrap: wrap; gap: 10px; align-items: center;
+          justify-content: space-between; margin-top: 12px;
+        }
+        .legend {
+          font-family: "Courier New", monospace; font-size: 11px;
+          letter-spacing: 0.04em; color: rgba(239,234,217,0.6);
+          display: flex; gap: 14px; flex-wrap: wrap;
+        }
+        .legend i { font-style: normal; }
+        .btns { display: flex; gap: 8px; flex-wrap: wrap; }
+        .btn {
+          font-family: "Courier New", monospace; font-size: 12px;
+          letter-spacing: 0.08em; text-transform: uppercase;
+          background: transparent; color: ${CHALK};
+          border: 1px solid rgba(239,234,217,0.35); border-radius: 999px;
+          padding: 7px 14px; cursor: pointer;
+        }
+        .btn:hover { border-color: ${CHALK}; background: rgba(239,234,217,0.06); }
+        .btn:focus-visible { outline: 2px solid ${OP_COLOR}; outline-offset: 2px; }
+        .btn-amber { border-color: ${hexA(OP_COLOR, 0.7)}; color: ${OP_COLOR}; }
+        .btn-amber:hover { border-color: ${OP_COLOR}; background: ${hexA(OP_COLOR, 0.1)}; }
+        .hint {
+          text-align: center; font-size: 12px; color: rgba(239,234,217,0.45);
+          margin-top: 8px;
+        }
+
+        /* --- panel --- */
+        .dim-block { margin-bottom: 16px; }
+        .dim-head { display: flex; align-items: baseline; gap: 8px; margin-bottom: 8px; }
+        .dim-dot { width: 9px; height: 9px; border-radius: 50%; flex: none; align-self: center; }
+        .dim-title {
+          font-family: "Courier New", monospace; font-size: 12px;
+          letter-spacing: 0.18em; text-transform: uppercase;
+        }
+        .dim-q { font-size: 12px; color: rgba(239,234,217,0.5); }
+        .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+        .chip {
+          font-size: 12.5px; padding: 6px 11px; border-radius: 999px;
+          background: transparent; color: rgba(239,234,217,0.85);
+          border: 1px solid; cursor: pointer; line-height: 1;
+        }
+        .chip:hover { background: rgba(239,234,217,0.07); }
+        .chip:focus-visible { outline: 2px solid ${CHALK}; outline-offset: 2px; }
+        .chip-on { color: #14201a; font-weight: 700; }
+        .chip-code {
+          font-family: "Courier New", monospace; font-size: 10px;
+          opacity: 0.65; margin-right: 6px;
+        }
+
+        .card {
+          border: 1px solid rgba(239,234,217,0.16); border-radius: 14px;
+          background: rgba(239,234,217,0.035); padding: 20px; margin-top: 6px;
+        }
+        .code-big {
+          font-family: "Courier New", monospace; font-size: 30px;
+          letter-spacing: 0.3em; margin-bottom: 4px;
+        }
+        .card h2 {
+          font-family: Georgia, "Times New Roman", serif;
+          font-size: 24px; font-weight: 400; font-style: italic;
+          margin: 0 0 6px;
+        }
+        .combo { font-size: 12px; color: rgba(239,234,217,0.6); margin-bottom: 12px; }
+        .combo i { font-style: normal; }
+        .card p { font-size: 14px; line-height: 1.55; color: rgba(239,234,217,0.85); margin: 0 0 14px; }
+        .reto {
+          border-left: 3px solid ${OP_COLOR}; padding: 10px 14px;
+          background: ${hexA(OP_COLOR, 0.07)}; border-radius: 0 8px 8px 0;
+          font-size: 13.5px; line-height: 1.5;
+        }
+        .reto-tag {
+          font-family: "Courier New", monospace; font-size: 10px;
+          letter-spacing: 0.22em; text-transform: uppercase;
+          color: ${OP_COLOR}; display: block; margin-bottom: 4px;
+        }
+        .counter {
+          font-family: "Courier New", monospace; font-size: 11px;
+          letter-spacing: 0.1em; color: rgba(239,234,217,0.45); margin-top: 14px;
+        }
+
+        .franja { margin-top: 18px; }
+        .franja-tag {
+          font-family: "Courier New", monospace; font-size: 11px;
+          letter-spacing: 0.22em; text-transform: uppercase;
+          color: rgba(239,234,217,0.55); margin-bottom: 8px;
+        }
+        .nota {
+          font-size: 12px; line-height: 1.55; color: rgba(239,234,217,0.45);
+          margin-top: 20px; border-top: 1px dashed rgba(239,234,217,0.18); padding-top: 14px;
+        }
+      `}</style>
+
+      <div className="wrap">
+        <div className="eyebrow">Estructura del intelecto · J. P. Guilford · 1967</div>
+        <h1>El cubo de las <em>120 aptitudes</em></h1>
+        <p className="sub">
+          Tres ejes se cruzan: lo que la mente <b>hace</b> (operaciones), con qué <b>información</b> trabaja (contenidos)
+          y qué <b>forma</b> toma el resultado (productos). Cada cubito de este "cubo de Rubik" mental es una aptitud
+          intelectual distinta. Elige una rebanada de cada eje y mira dónde se intersecan.
+        </p>
+
+        <div className="grid">
+          {/* ---------- escena ---------- */}
+          <div>
+            <div className="stage-card">
+              <div className="viewport" onPointerDown={onViewportDown}>
+                <div className="rotator" ref={rotRef}>
+                  {cubies}
+                </div>
+              </div>
+              <div className="stage-foot">
+                <div className="legend">
+                  <i style={{ color: OP_COLOR }}>↕ operaciones (5)</i>
+                  <i style={{ color: PR_COLOR }}>↔ productos (6)</i>
+                  <i style={{ color: CT_COLOR }}>⤢ contenidos (4)</i>
+                </div>
+                <div className="btns">
+                  <button className="btn" onClick={() => setExploded(!exploded)}>
+                    {exploded ? "Compactar" : "Separar capas"}
+                  </button>
+                  <button className="btn" onClick={resetView}>Vista inicial</button>
+                  <button className="btn btn-amber" onClick={sorprender}>⚄ Sorpréndeme</button>
+                </div>
+              </div>
+            </div>
+            <div className="hint">Arrastra para girar el cubo · haz clic en cualquier cubito visible para seleccionarlo</div>
+          </div>
+
+          {/* ---------- panel ---------- */}
+          <div>
+            {chipRow("Operación", "¿qué hace la mente?", OPS, "o", OP_COLOR)}
+            {chipRow("Contenido", "¿con qué información?", CONTENTS, "c", CT_COLOR)}
+            {chipRow("Producto", "¿qué forma toma el resultado?", PRODUCTS, "p", PR_COLOR)}
+
+            <div className="card">
+              <div className="code-big">
+                <span style={{ color: OP_COLOR }}>{OPS[sel.o].code}</span>
+                <span style={{ color: CT_COLOR }}>{CONTENTS[sel.c].code}</span>
+                <span style={{ color: PR_COLOR }}>{PRODUCTS[sel.p].code}</span>
+              </div>
+              <h2>{nombre}</h2>
+              <div className="combo">
+                <i style={{ color: OP_COLOR }}>{OPS[sel.o].name}</i> × <i style={{ color: CT_COLOR }}>{CONTENTS[sel.c].name}</i> × <i style={{ color: PR_COLOR }}>{PRODUCTS[sel.p].name}</i>
+              </div>
+              <p>{descripcion}</p>
+              <div className="reto">
+                <span className="reto-tag">Reto exprés para clase</span>
+                {reto}
+              </div>
+              <div className="counter">Aptitud n.º {numero} de 120 · código {code} en la notación de Guilford</div>
+            </div>
+
+            <div className="franja">
+              <div className="franja-tag">La franja creativa de Guilford</div>
+              <div className="chips">
+                {FRANJA.map((f) => {
+                  const active = sel.o === f.sel.o && sel.c === f.sel.c && sel.p === f.sel.p;
+                  return (
+                    <button
+                      key={f.label}
+                      className={active ? "chip chip-on" : "chip"}
+                      style={active ? { background: OP_COLOR, borderColor: OP_COLOR } : { borderColor: hexA(OP_COLOR, 0.4) }}
+                      onClick={() => { idle.current = false; setSel(f.sel); }}
+                    >
+                      {f.label}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            <div className="nota">
+              Guilford propuso el modelo con 120 aptitudes en 1967 (5 × 4 × 6). Luego lo amplió a 150 al separar el
+              contenido figurativo en visual y auditivo (1977), y a 180 al dividir la memoria en registro y retención
+              (1988). Aquí usamos la versión clásica, la que dio origen a las medidas de fluidez, flexibilidad,
+              originalidad y elaboración que todavía usamos para hablar de creatividad.
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+    ReactDOM.createRoot(document.getElementById("root")).render(<CuboGuilford />);
+  </script>
+</body>
+</html>
